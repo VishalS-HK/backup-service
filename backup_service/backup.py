@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
@@ -35,13 +36,20 @@ class BackupResult:
     duration_s: float
 
 
-def latest_manifest(client: DriveClient, root_id: str) -> Manifest | None:
-    """Newest snapshot that has a manifest (i.e. finished successfully)."""
+def iter_snapshots(client: DriveClient, root_id: str) -> Iterator[tuple[str, str]]:
+    """Yield (snapshot name, manifest file id) for finished snapshots, newest
+    first. Folders without a manifest are crashed runs and are skipped."""
     for name, folder_id in sorted(client.list_children(root_id).items(), reverse=True):
         manifest_id = client.list_children(folder_id).get(MANIFEST_NAME)
         if manifest_id:
-            return Manifest.from_json(client.read_text(manifest_id))
-        log.warning("ignoring incomplete snapshot", extra={"snapshot": name})
+            yield name, manifest_id
+        else:
+            log.warning("ignoring incomplete snapshot", extra={"snapshot": name})
+
+
+def latest_manifest(client: DriveClient, root_id: str) -> Manifest | None:
+    for _, manifest_id in iter_snapshots(client, root_id):
+        return Manifest.from_json(client.read_text(manifest_id))
     return None
 
 

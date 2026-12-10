@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
+from pathlib import Path
 
 import typer
 from googleapiclient.errors import HttpError
@@ -13,6 +14,8 @@ from backup_service.backup import run_backup
 from backup_service.config import ConfigError, Settings
 from backup_service.drive import GoogleDriveClient
 from backup_service.log import setup_logging
+from backup_service.restore import RestoreError, list_snapshots
+from backup_service.restore import restore as run_restore
 
 app = typer.Typer(help="Incremental folder backup to Google Drive.", no_args_is_help=True)
 log = logging.getLogger("backup_service")
@@ -31,11 +34,6 @@ def _load_settings() -> Settings:
 def _fail(message: str, exc: Exception) -> None:
     log.error(message, extra={"error": str(exc)})
     raise typer.Exit(code=1) from exc
-
-
-def _not_implemented(command: str) -> None:
-    log.error("command not implemented yet", extra={"command": command})
-    raise typer.Exit(code=1)
 
 
 @app.command()
@@ -83,17 +81,35 @@ def backup(
 
 
 @app.command()
-def restore() -> None:
-    """Restore a snapshot from Google Drive and verify file hashes."""
-    _load_settings()
-    _not_implemented("restore")
+def restore(
+    dest: Path = typer.Option(..., help="Folder to restore into."),
+    snapshot: str = typer.Option("latest", help="Snapshot name from `list`, or 'latest'."),
+) -> None:
+    """Restore a snapshot from Google Drive and verify every file's hash."""
+    settings = _load_settings()
+    try:
+        client = GoogleDriveClient(load_credentials(settings.token_path))
+        result = run_restore(client, settings.drive_root_folder, snapshot, dest)
+    except (AuthError, HttpError, OSError, RestoreError) as exc:
+        _fail("restore failed", exc)
+    if not result.ok:
+        raise typer.Exit(code=1)
 
 
 @app.command(name="list")
-def list_snapshots() -> None:
-    """List snapshots stored in Google Drive."""
-    _load_settings()
-    _not_implemented("list")
+def list_cmd() -> None:
+    """List finished snapshots in Google Drive, newest first."""
+    settings = _load_settings()
+    try:
+        client = GoogleDriveClient(load_credentials(settings.token_path))
+        snapshots = list_snapshots(client, settings.drive_root_folder)
+    except (AuthError, HttpError) as exc:
+        _fail("list failed", exc)
+    if not snapshots:
+        typer.echo("no snapshots yet")
+    for i, s in enumerate(snapshots):
+        latest = "  (latest)" if i == 0 else ""
+        typer.echo(f"{s.name}  {s.files:>6} files  {s.total_bytes / 1e6:>9.1f} MB{latest}")
 
 
 if __name__ == "__main__":
