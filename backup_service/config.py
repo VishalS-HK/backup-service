@@ -14,8 +14,8 @@ from pathlib import Path
 DEFAULTS = {
     "SOURCE_DIR": "/data",
     "DRIVE_ROOT_FOLDER": "Backups",
-    "TOKEN_PATH": "/secrets/token.json",
-    "CREDENTIALS_PATH": "/secrets/credentials.json",
+    "TOKEN_PATH": "secrets/token.json",
+    "CREDENTIALS_PATH": "secrets/credentials.json",
     "LOG_LEVEL": "INFO",
 }
 

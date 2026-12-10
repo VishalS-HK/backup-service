@@ -12,7 +12,7 @@ def test_defaults():
     s = Settings.from_env({})
     assert s.source_dir == Path("/data")
     assert s.drive_root_folder == "Backups"
-    assert s.token_path == Path("/secrets/token.json")
+    assert s.token_path == Path("secrets/token.json")
     assert s.log_level == "INFO"
 
 

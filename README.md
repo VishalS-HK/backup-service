@@ -21,6 +21,6 @@ backup-service --help
 |---------------------|------------------------------|-------------------------------|
 | `SOURCE_DIR`        | `/data`                      | Folder to back up             |
 | `DRIVE_ROOT_FOLDER` | `Backups`                    | Top-level folder in Drive     |
-| `TOKEN_PATH`        | `/secrets/token.json`        | OAuth token (from `auth`)     |
-| `CREDENTIALS_PATH`  | `/secrets/credentials.json`  | OAuth client from GCP console |
+| `TOKEN_PATH`        | `secrets/token.json`         | OAuth token (from `auth`)     |
+| `CREDENTIALS_PATH`  | `secrets/credentials.json`   | OAuth client from GCP console |
 | `LOG_LEVEL`         | `INFO`                       | DEBUG / INFO / WARNING / ERROR|
