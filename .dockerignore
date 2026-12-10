@@ -1,0 +1,6 @@
+# Only pyproject.toml and backup_service/ are needed to build.
+# Keep secrets and backup data out of the build context entirely.
+*
+!pyproject.toml
+!backup_service/
+**/__pycache__

@@ -18,3 +18,15 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest -q
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t backup-service:ci .
+      - name: Smoke test
+        run: |
+          docker run --rm backup-service:ci --help
+          # No token mounted: `check` must fail cleanly with exit code 1, not crash.
+          set +e; docker run --rm backup-service:ci check; code=$?; set -e
+          test "$code" -eq 1
