@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import logging
+import time
 
 import typer
 from googleapiclient.errors import HttpError
 
 from backup_service.auth import AuthError, load_credentials, run_auth_flow
+from backup_service.backup import run_backup
 from backup_service.config import ConfigError, Settings
 from backup_service.drive import GoogleDriveClient
 from backup_service.log import setup_logging
@@ -60,10 +62,24 @@ def check() -> None:
 
 
 @app.command()
-def backup() -> None:
+def backup(
+    interval: int = typer.Option(
+        0, help="Repeat every N seconds (for plain Docker). 0 = run once and exit."
+    ),
+) -> None:
     """Back up SOURCE_DIR to Google Drive (only new/changed files)."""
-    _load_settings()
-    _not_implemented("backup")
+    settings = _load_settings()
+    while True:
+        try:
+            client = GoogleDriveClient(load_credentials(settings.token_path))
+            run_backup(client, settings.source_dir, settings.drive_root_folder)
+        except (AuthError, HttpError, OSError) as exc:
+            if not interval:
+                _fail("backup failed", exc)
+            log.error("backup failed, will retry next interval", extra={"error": str(exc)})
+        if not interval:
+            return
+        time.sleep(interval)
 
 
 @app.command()
