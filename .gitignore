@@ -6,6 +6,7 @@ secrets/
 # Local folder that gets backed up
 data/*
 !data/.gitkeep
+notes/
 
 # Course handout
 *.pdf
