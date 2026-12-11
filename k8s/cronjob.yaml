@@ -1,0 +1,60 @@
+# Runs `backup-service backup` on a schedule. Each run is a Job → Pod that exits when done.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup
+  namespace: backup
+spec:
+  # Every 2 minutes for the demo. For real use, once a night: "0 2 * * *".
+  schedule: "*/2 * * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid       # never start a backup while the previous one still runs
+  startingDeadlineSeconds: 60     # if a run was missed (cluster down), don't pile them up
+  successfulJobsHistoryLimit: 3   # keep the last few runs so `kubectl logs` still works
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 2             # retry a failed run twice, then mark the Job failed
+      activeDeadlineSeconds: 900  # kill a run that hangs for 15 minutes
+      template:
+        metadata:
+          labels:
+            app: backup-service
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: backup
+              image: backup-service:dev
+              imagePullPolicy: IfNotPresent  # loaded into kind by scripts/cluster-up.sh
+              args: [backup]
+              envFrom:
+                - configMapRef:
+                    name: backup-config
+              resources:
+                requests: {cpu: 100m, memory: 128Mi}
+                limits: {cpu: "1", memory: 512Mi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              volumeMounts:
+                - {name: data, mountPath: /data, readOnly: true}
+                - {name: token, mountPath: /secrets, readOnly: true}
+                - {name: tmp, mountPath: /tmp}
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: backup-data
+                readOnly: true
+            - name: token
+              secret:
+                secretName: drive-token
+            - name: tmp
+              emptyDir: {}
