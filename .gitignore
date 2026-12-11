@@ -25,3 +25,6 @@ dist/
 .DS_Store
 .idea/
 .vscode/
+
+# Restore target mounted into the kind cluster
+restored/
