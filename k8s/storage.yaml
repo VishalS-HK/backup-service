@@ -1,0 +1,66 @@
+# Storage for the backup pods, backed by folders on your Mac:
+#
+#   Mac ./data      --kind extraMount-->  node /mnt/backup-data     --PV/PVC-->  pod /data
+#   Mac ./restored  --kind extraMount-->  node /mnt/backup-restore  --PV/PVC-->  pod /restore
+#
+# storageClassName "" turns off kind's default provisioner, so each claim binds to the
+# exact volume named here. Retain means deleting a claim never deletes your files.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: backup-data
+spec:
+  capacity:
+    storage: 1Gi
+  accessModes: [ReadOnlyMany]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef:
+    namespace: backup
+    name: backup-data
+  hostPath:
+    path: /mnt/backup-data
+    type: Directory
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: backup-data
+  namespace: backup
+spec:
+  accessModes: [ReadOnlyMany]
+  storageClassName: ""
+  volumeName: backup-data
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: backup-restore
+spec:
+  capacity:
+    storage: 1Gi
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef:
+    namespace: backup
+    name: backup-restore
+  hostPath:
+    path: /mnt/backup-restore
+    type: Directory
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: backup-restore
+  namespace: backup
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: ""
+  volumeName: backup-restore
+  resources:
+    requests:
+      storage: 1Gi

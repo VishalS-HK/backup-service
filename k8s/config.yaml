@@ -1,0 +1,10 @@
+# Non-secret settings, read by backup_service/config.py as environment variables.
+# SOURCE_DIR (/data) and TOKEN_PATH (/secrets/token.json) come from the image defaults.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backup-config
+  namespace: backup
+data:
+  DRIVE_ROOT_FOLDER: Backups
+  LOG_LEVEL: INFO
