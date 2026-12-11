@@ -1,0 +1,55 @@
+# One-off restore: downloads a snapshot into ./restored and checks every file's SHA-256.
+# Run it with scripts/restore.sh [SNAPSHOT], which fills in SNAPSHOT (default: latest).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: restore
+  namespace: backup
+spec:
+  backoffLimit: 0                # a failed verification should stay failed, not be retried
+  activeDeadlineSeconds: 900
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app: backup-service
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: restore
+          image: backup-service:dev
+          imagePullPolicy: IfNotPresent
+          args: [restore, --dest, /restore, --snapshot, $(SNAPSHOT)]
+          env:
+            - name: SNAPSHOT
+              value: latest
+          envFrom:
+            - configMapRef:
+                name: backup-config
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - {name: restore, mountPath: /restore}
+            - {name: token, mountPath: /secrets, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: restore
+          persistentVolumeClaim:
+            claimName: backup-restore
+        - name: token
+          secret:
+            secretName: drive-token
+        - name: tmp
+          emptyDir: {}
